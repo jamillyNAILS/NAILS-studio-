@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NAILS STUDIO - Experimentador Virtual de Unhas</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="[cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
+  <!-- Google Fonts: Playfair Display & Montserrat -->
+  <link rel="preconnect" href="[fonts.googleapis.com](https://fonts.googleapis.com)">
+  <link rel="preconnect" href="[fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin>
+  <link href="[fonts.googleapis.com](https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap)" rel="stylesheet">
+  
+  <!-- React & Babel CDNs -->
+  <script src="[unpkg.com](https://unpkg.com/react@18/umd/react.production.min.js)" crossorigin></script>
+  <script src="[unpkg.com](https://unpkg.com/react-dom@18/umd/react-dom.production.min.js)" crossorigin></script>
+  <script src="[unpkg.com](https://unpkg.com/@babel/standalone/babel.min.js)"></script>
+
+  <!-- Lucide Icons -->
+  <script src="[unpkg.com](https://unpkg.com/lucide@latest)"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              nude: '#FDF8F5',
+              nudeDark: '#F3E8E2',
+              pinkLight: '#FCE7EB',
+              pink: '#F4B6C2',
+              roseGold: '#B76E79',
+              gold: '#D4AF37',
+              goldLight: '#F3E5AB',
+              dark: '#2A2024'
+            }
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'serif'],
+            sans: ['Montserrat', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Estilos extras e animações suaves */
+    html { scroll-behavior: smooth; }
+    .gold-gradient {
+      background: linear-gradient(135deg, #D4AF37 0%, #F3E5AB 50%, #B76E79 100%);
+    }
+    .gold-border {
+      border-image: linear-gradient(135deg, #D4AF37, #F3E5AB, #B76E79) 1;
+    }
+    .glass-effect {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(10px);
+    }
+  </style>
+</head>
+<body class="bg-[#FDF8F5] text-brand-dark font-sans antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useRef, useEffect } = React;
+
+    // Catálogo de modelos de unhas com SVGs transparentes gerados sob medida
+    const NAIL_MODELS = [
+      {
+        id: 'francesinha-classica',
+        name: 'Francesinha Clássica',
+        category: 'Francesinha',
+        shape: 'Quadrada',
+        color: '#FFFFFF',
+        accent: '#FCE7EB',
+        preview: 'data:image/svg+xml;utf8,<svg xmlns="[w3.org](http://www.w3.org/2000/svg)" viewBox="0 0 100 160"><path d="M20 150 C20 90 20 40 25 20 C28 5 72 5 75 20 C80 40 80 90 80 150 Z" fill="%23fce7eb"/><path d="M25 20 C35 28 65 28 75 20 C72 5 28 5 25 20 Z" fill="%23ffffff"/></svg>'
+      },
+      {
+        id: 'nude-amendoado',
+        name: 'Nude Nobre',
+        category: 'Unhas nude',
+        shape: 'Amendoado',
+        color: '#D8B4A6',
+        preview: 'data:image/svg+xml;utf8,<svg xmlns="[w3.org](http://www.w3.org/2000/svg)" viewBox="0 0 100 160"><path d="M20 150 C20 80 30 30 50 5 C70 30 80 80 80 150 Z" fill="%23D8B4A6"/><path d="M30 140 C30 85 45 40 50 15" stroke="rgba(255,255,255,0.4)" stroke-width="4" fill="none"/></svg>'
+      },
+      {
+        id: 'vermelho-glam',
+        name: 'Vermelho Real',
+        category: 'Unhas vermelhas',
+        shape: 'Bailarina',
+        color: '#A81C2E',
+        preview: 'data:image/svg+xml;utf8,<svg xmlns="[w3.org](http://www.w3.org/2000/svg)" viewBox="0 0 100 160"><path d="M20 150 L30 15 C30 10 70 10 70 15 L80 150 Z" fill="%23A81C2E"/><path d="M32 140 L38 25" stroke="rgba(255,255,255,0.3)" stroke-width="3" fill="none"/></svg>'
+      },
+      {
+        id: 'glitter-dourado',
+        name: 'Cascata Dourada',
+        category: 'Unhas com glitter',
+        shape: 'Amendoado',
+        color: '#D4AF37',
+        preview: 'data:image/svg+xml;utf8,<svg xmlns="[w3.org](http://www.w3.org/2000/svg)" viewBox="0 0 100 160"><defs><radialGradient id="g1"><stop offset="0%25" stop-color="%23FFF5B8"/><stop offset="100%25" stop-color="%23D4AF37"/></radialGradient></defs><path d="M20 150 C20 80 30 30 50 5 C70 30 80 80 80 150 Z" fill="%23F3E8E2"/><circle cx="50" cy="20" r="12" fill="url(%23g1)"/><circle cx="45" cy="45" r="8" fill="url(%23g1)"/><circle cx="55" cy="70" r="5" fill="url(%23g1)"/></svg>'
+      },
+      {
+        id: 'stiletto-luxo',
+        name: 'Stiletto Rose Gold',
+        category: 'Unhas stiletto',
+        shape: 'Stiletto',
+        color: '#B76E79',
+        preview: 'data:image/svg+xml;utf8,<svg xmlns="[w3.org](http://www.w3.org/2000/svg)" viewBox="0 0 100 160"><path d="M15 150 C25 90 40 40 50 0 C60 40 75 90 85 150 Z" fill="%23B76E79"/><path d="M25 140 C35 90 47 40 50 10" stroke="rgba(255,255,255,0.4)" stroke-width="3" fill="none"/></svg>'
+      },
+      {
+        id: 'delicada-marmore',
+        name: 'Mármore Rosé',
+        category: 'Unhas delicadas',
+        shape: 'Quadrada',
+        color: '#F4B6C2',
+        preview: 'data:image/svg+xml;utf8,<svg xmlns="[w3.org](http://www.w3.org/2000/svg)" viewBox="0 0 100 160"><path d="M20 150 C20 70 20 30 25 15 C28 10 72 10 75 15 C80 30 80 70 80 150 Z" fill="%23fce7eb"/><path d="M30 30 Q50 60 40 90 T70 130" stroke="%23D4AF37" stroke-width="2.5" fill="none"/></svg>'
+      }
+    ];
+
+    const CATEGORIES = [
+      'Todas', 'Francesinha', 'Unhas nude', 'Unhas vermelhas',
+      'Unhas decoradas', 'Unhas com glitter', 'Unhas delicadas',
+      'Unhas de luxo', 'Unhas amendoado', 'Unhas quadradas',
+      'Unhas bailarina', 'Unhas stiletto'
+    ];
+
+    function App() {
+      const [selectedCategory, setSelectedCategory] = useState('Todas');
+      const [handImage, setHandImage] = useState(null);
+      const [showOriginal, setShowOriginal] = useState(false);
+      const [activeNails, setActiveNails] = useState([]);
+      const [selectedNailIndex, setSelectedNailIndex] = useState(null);
+      const [toastMessage, setToastMessage] = useState('');
+
+      const fileInputRef = useRef(null);
+      const canvasRef = useRef(null);
+
+      // Efeito para exibir toasts amigáveis
+      const notify = (msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(''), 3000);
+      };
+
+      // Carregar imagem de exemplo caso a usuária não envie na hora
+      const loadDemoHand = () => {
+        // Mão de demonstração ilustrada/vetorial limpa
+        const demoHandSvg = `data:image/svg+xml;utf8,<svg xmlns="[w3.org](http://www.w3.org/2000/svg)" width="600" height="800" viewBox="0 0 600 800"><rect width="100%" height="100%" fill="%23FAF3EE"/><path d="M 220,680 C 180,500 140,380 140,290 C 140,240 180,240 180,290 L 190,440 L 220,200 C 220,150 260,150 260,200 L 270,410 L 300,160 C 300,110 340,110 340,160 L 350,420 L 380,210 C 380,160 420,160 420,210 L 410,470 C 470,470 510,450 510,380 C 510,330 550,340 550,390 C 540,510 470,680 430,750 Z" fill="%23E8C3B1" stroke="%23D6AC99" stroke-width="4"/><ellipse cx="160" cy="275" rx="14" ry="20" fill="%23CE9D87"/><ellipse cx="240" cy="185" rx="15" ry="22" fill="%23CE9D87"/><ellipse cx="320" cy="145" rx="15" ry="22" fill="%23CE9D87"/><ellipse cx="400" cy="195" rx="14" ry="20" fill="%23CE9D87"/><ellipse cx="535" cy="375" rx="13" ry="18" fill="%23CE9D87"/></svg>`;
+        
+        setHandImage(demoHandSvg);
+        // Inicializa com as 5 posições prontas sobre os dedos da foto de teste
+        initFingers([
+          { x: 147, y: 255, scale: 0.9, rotation: -6 },
+          { x: 226, y: 165, scale: 0.95, rotation: -2 },
+          { x: 305, y: 125, scale: 1.0, rotation: 1 },
+          { x: 386, y: 175, scale: 0.9, rotation: 5 },
+          { x: 520, y: 355, scale: 0.85, rotation: 25 },
+        ]);
+        notify('Mão de demonstração carregada com 5 unhas aplicadas!');
+      };
+
+      // Lida com o upload do arquivo
+      const handleImageUpload = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            setHandImage(event.target.result);
+            // Inicia com um conjunto base no centro para o usuário posicionar
+            initFingers([
+              { x: 200, y: 200, scale: 1, rotation: 0 },
+              { x: 260, y: 170, scale: 1, rotation: 0 },
+              { x: 320, y: 160, scale: 1, rotation: 0 },
+              { x: 380, y: 180, scale: 1, rotation: 0 },
+              { x: 440, y: 240, scale: 1, rotation: 15 },
+            ]);
+            notify('Foto carregada com sucesso!');
+          };
+          reader.readAsDataURL(file);
+        }
+      };
+
+      // Preenche os 5 dedos com o modelo atual
+      const initFingers = (positions, model = NAIL_MODELS[0]) => {
+        const newNails = positions.map((pos, i) => ({
+          id: `nail-${Date.now()}-${i}`,
+          fingerName: ['Indicador', 'Médio', 'Anelar', 'Mínimo', 'Polegar'][i] || `Dedo ${i+1}`,
+          model: model,
+          x: pos.x,
+          y: pos.y,
+          scale: pos.scale || 1,
+          rotation: pos.rotation || 0
+        }));
+        setActiveNails(newNails);
+        setSelectedNailIndex(0);
+      };
+
+      // Trocar modelo de todas ou apenas da selecionada
+      const applyModel = (model, toAll = true) => {
+        if (activeNails.length === 0) {
+          // Se não há foto, abre a demo primeiro
+          loadDemoHand();
+          return;
+        }
+
+        if (toAll || selectedNailIndex === null) {
+          setActiveNails(prev => prev.map(n => ({ ...n, model })));
+          notify(`Modelo "${model.name}" aplicado em todas as unhas!`);
+        } else {
+          setActiveNails(prev => prev.map((n, idx) => idx === selectedNailIndex ? { ...n, model } : n));
+          notify(`Modelo "${model.name}" aplicado na unha selecionada!`);
+        }
+      };
+
+      // Ajustes manuais de transformação
+      const updateNail = (key, delta) => {
+        if (selectedNailIndex === null) return;
+        setActiveNails(prev => prev.map((n, idx) => {
+          if (idx !== selectedNailIndex) return n;
+          return {
+            ...n,
+            [key]: typeof delta === 'number' && key !== 'x' && key !== 'y' ? Number((n[key] + delta).toFixed(2)) : n[key] + delta
+          };
+        }));
+      };
+
+      // Exportar imagem final desenhada no Canvas
+      const downloadFinalImage = () => {
+        if (!handImage) return;
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const baseImg = new Image();
+
+        baseImg.onload = () => {
+          canvas.width = baseImg.naturalWidth || 600;
+          canvas.height = baseImg.naturalHeight || 800;
+
+          // Desenha foto de fundo
+          ctx.drawImage(baseImg, 0, 0, canvas.width, canvas.height);
+
+          if (!showOriginal) {
+            // Desenha cada unha
+            let loaded = 0;
+            activeNails.forEach((nail) => {
+              const nailImg = new Image();
+              nailImg.onload = () => {
+                ctx.save();
+                ctx.translate(nail.x, nail.y);
+                ctx.rotate((nail.rotation * Math.PI) / 180);
+                const w = 40 * nail.scale;
+                const h = 64 * nail.scale;
+                ctx.drawImage(nailImg, -w / 2, -h / 2, w, h);
+                ctx.restore();
+
+                loaded++;
+                if (loaded === activeNails.length) {
+                  // Conclui e baixa
+                  const link = document.createElement('a');
+                  link.download = 'minhas-unhas-nails-studio.png';
+                  link.href = canvas.toDataURL('image/png');
+                  link.click();
+                  notify('Imagem exportada com sucesso!');
+                }
+              };
+              nailImg.src = nail.model.preview;
+            });
+          } else {
+            const link = document.createElement('a');
+            link.download = 'foto-original.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+          }
+        };
+        baseImg.src = handImage;
+      };
+
+      // Filtragem de catálogo
+      const filteredModels = selectedCategory === 'Todas'
+        ? NAIL_MODELS
+        : NAIL_MODELS.filter(m => m.category.toLowerCase().includes(selectedCategory.toLowerCase()) || m.shape.toLowerCase().includes(selectedCategory.toLowerCase()));
+
+      return (
+        <div className="min-h-screen flex flex-col justify-between selection:bg-brand-pinkLight selection:text-brand-roseGold">
+          
+          {/* TOAST NOTIFICAÇÃO */}
+          {toastMessage && (
+            <div className="fixed bottom-6 right-6 z-50 bg-brand-dark text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-medium border border-brand-gold/40 flex items-center gap-2 animate-bounce">
+              <span>✨</span> {toastMessage}
+            </div>
+          )}
+
+          {/* NAVBAR */}
+          <header className="sticky top-0 z-40 glass-effect border-b border-brand-roseGold/20 px-6 py-4 transition-all">
+            <div className="max-w-7xl mx-auto flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl font-serif tracking-widest font-bold text-brand-dark">
+                  NAILS <span className="text-brand-roseGold font-light">STUDIO</span>
+                </span>
+              </div>
+              <nav className="hidden md:flex items-center gap-8 text-sm font-medium tracking-wide">
+                <a href="#inicio" className="hover:text-brand-roseGold transition-colors">Início</a>
+                <a href="#experimentador" className="hover:text-brand-roseGold transition-colors font-semibold text-brand-roseGold">Experimentar Unhas</a>
+                <a href="#galeria" className="hover:text-brand-roseGold transition-colors">Tendências & Galeria</a>
+                <a href="#sobre" className="hover:text-brand-roseGold transition-colors">O Conceito</a>
+              </nav>
+              <a 
+                href="#experimentador"
+                className="gold-gradient text-brand-dark text-xs font-bold uppercase tracking-wider px-5 py-2.5 rounded-full shadow-sm hover:opacity-90 transition-opacity"
+              >
+                Testar Grátis
+              </a>
+            </div>
+          </header>
+
+          {/* 1. HERO SECTION */}
+          <section id="inicio" className="relative pt-12 pb-20 md:py-28 px-6 overflow-hidden">
+            <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-12 items-center">
+              <div>
+                <span className="inline-block py-1 px-3.5 mb-4 text-xs font-semibold tracking-widest uppercase bg-brand-pinkLight text-brand-roseGold rounded-full">
+                  Inovação em Estética de Unhas
+                </span>
+                <h1 className="text-4xl md:text-6xl font-serif font-bold text-brand-dark leading-tight mb-6">
+                  Experimente suas próximas unhas <span className="italic font-normal text-brand-roseGold">antes de fazê-las</span>.
+                </h1>
+                <p className="text-base md:text-lg text-stone-600 mb-8 font-light leading-relaxed">
+                  Sem surpresas no salão. Envie uma foto da sua mão, prove formatos amendoado, stiletto ou bailarina com decorações exclusivas e descubra a combinação perfeita para você.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-4">
+                  <a
+                    href="#experimentador"
+                    className="inline-flex justify-center items-center gap-3 bg-brand-dark text-white px-8 py-4 rounded-full font-medium text-sm hover:bg-brand-roseGold transition-colors shadow-lg shadow-brand-dark/10"
+                  >
+                    Experimentar minhas unhas
+                    <span>→</span>
+                  </a>
+                  <button 
+                    onClick={loadDemoHand}
+                    className="inline-flex justify-center items-center gap-2 border border-brand-roseGold/40 bg-white/60 px-6 py-4 rounded-full font-medium text-sm text-brand-dark hover:bg-brand-pinkLight/50 transition-colors"
+                  >
+                    Ver Demonstração
+                  </button>
+                </div>
+              </div>
+
+              {/* Banner Visual Ilustrado */}
+              <div className="relative">
+                <div className="w-full aspect-[4/5] rounded-3xl overflow-hidden shadow-2xl border-4 border-white relative bg-gradient-to-tr from-brand-pinkLight via-brand-nude to-white flex items-center justify-center p-8">
+                  <div className="text-center space-y-4">
+                    <div className="w-24 h-24 mx-auto rounded-full bg-white shadow-inner flex items-center justify-center text-4xl border border-brand-gold/30">
+                      💅
+                    </div>
+                    <h3 className="font-serif text-2xl font-bold">Simulação em Tempo Real</h3>
+                    <p className="text-xs text-stone-500 max-w-xs mx-auto">
+                      Posicionamento individual, ajuste de escala, rotação e troca imediata de cores e estilos.
+                    </p>
+                    <div className="pt-2 flex justify-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-brand-gold"></span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-brand-roseGold"></span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-brand-pink"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 2. FERRAMENTA DE EXPERIMENTAR UNHAS (ESTÚDIO VIRTUAL) */}
+          <section id="experimentador" className="py-16 px-4 md:px-8 bg-white border-y border-brand-nudeDark">
+            <div className="max-w-7xl mx-auto">
+              
+              <div className="text-center max-w-2xl mx-auto mb-12">
+                <span className="text-xs uppercase font-bold tracking-widest text-brand-gold">Estúdio Interativo</span>
+                <h2 className="text-3xl md:text-4xl font-serif font-bold mt-2">Personalize suas mãos</h2>
+                <p className="text-sm text-stone-500 mt-2">
+                  Tire uma foto do dorso da mão com os dedos estendidos em boa luz para ter a melhor experiência.
+                </p>
+              </div>
+
+              <div className="grid lg:grid-cols-12 gap-8 items-start">
+                
+                {/* ÁREA VISUAL DO CANVAS / FOTO */}
+                <div className="lg:col-span-7 bg-[#FAF6F4] rounded-3xl p-4 md:p-6 border border-brand-nudeDark shadow-inner">
+                  
+                  {/* Barra de ações superior */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-brand-nudeDark">
+                    <div className="flex items-center gap-2">
+                      <input 
+                        type="file" 
+                        ref={fileInputRef} 
+                        onChange={handleImageUpload} 
+                        accept="image/*" 
+                        className="hidden" 
+                      />
+                      <button
+                        onClick={() => fileInputRef.current.click()}
+                        className="text-xs bg-brand-dark text-white px-4 py-2 rounded-lg font-medium hover:bg-stone-800 transition-colors flex items-center gap-1.5"
+                      >
+                        📷 Enviar Foto da Mão
+                      </button>
+                      <button
+                        onClick={loadDemoHand}
+                        className="text-xs bg-white border border-stone-300 text-stone-700 px-3 py-2 rounded-lg font-medium hover:bg-stone-50 transition-colors"
+                      >
+                        Usar Modelo Padrão
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onMouseDown={() => setShowOriginal(true)}
+                        onMouseUp={() => setShowOriginal(false)}
+                        onTouchStart={() => setShowOriginal(true)}
+                        onTouchEnd={() => setShowOriginal(false)}
+                        disabled={!handImage}
+                        className="text-xs bg-brand-pinkLight text-brand-roseGold px-3 py-2 rounded-lg font-medium hover:bg-brand-pink transition-colors disabled:opacity-40"
+                      >
+                        👁️ Segure p/ Ver Original
+                      </button>
+                      <button
+                        onClick={() => { setActiveNails([]); setHandImage(null); }}
+                        className="text-xs text-red-500 hover:text-red-700 px-2 py-2"
+                        title="Limpar tudo"
+                      >
+                        Limpar
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Visualizador interativo */}
+                  <div className="relative w-full aspect-[3/4] max-h-[580px] bg-stone-100 rounded-2xl overflow-hidden flex items-center justify-center border border-dashed border-stone-300 select-none">
+                    {handImage ? (
+                      <div className="relative w-full h-full overflow-hidden flex items-center justify-center">
+                        <img 
+                          src={handImage} 
+                          alt="Mão" 
+                          className="w-full h-full object-contain pointer-events-none"
+                        />
+                        
+                        {/* Camada das unhas sobrepostas com fundo transparente */}
+                        {!showOriginal && activeNails.map((nail, index) => {
+                          const isSelected = selectedNailIndex === index;
+                          return (
+                            <div
+                              key={nail.id}
+                              onClick={() => setSelectedNailIndex(index)}
+                              style={{
+                                position: 'absolute',
+                                left: `${nail.x}px`,
+                                top: `${nail.y}px`,
+                                transform: `translate(-50%, -50%) rotate(${nail.rotation}deg) scale(${nail.scale})`,
+                                cursor: 'grab',
+                                touchAction: 'none'
+                              }}
+                              className={`group transition-transform ${isSelected ? 'ring-2 ring-brand-gold ring-offset-2 rounded-t-full' : ''}`}
+                            >
+                              <img
+                                src={nail.model.preview}
+                                alt={nail.model.name}
+                                className="w-10 h-16 drop-shadow-md pointer-events-none"
+                              />
+                              {isSelected && (
+                                <span className="absolute -top-6 left-1/2 -translate-x-1/2 bg-brand-dark text-white text-[10px] px-2 py-0.5 rounded shadow whitespace-nowrap">
+                                  {nail.fingerName}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-center p-8">
+                        <div className="text-5xl mb-3">🖐️</div>
+                        <h4 className="font-serif font-bold text-stone-700 text-lg">Nenhuma mão carregada</h4>
+                        <p className="text-xs text-stone-500 mt-1 mb-4">Carregue sua foto ou utilize nossa mão ilustrada de teste.</p>
+                        <button
+                          onClick={loadDemoHand}
+                          className="bg-brand-roseGold text-white text-xs px-5 py-2.5 rounded-full font-medium shadow hover:opacity-95"
+                        >
+                          Carregar Demonstração Rápida
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Instruções de toque */}
+                  <p className="text-[11px] text-stone-400 text-center mt-3">
+                    💡 Dica: Clique na unha para selecioná-la e use o painel ao lado para mudar tamanho, rotação e posição milimetricamente.
+                  </p>
+                </div>
+
+                {/* PAINEL DE CONTROLE LATERAL */}
+                <div className="lg:col-span-5 space-y-6">
+                  
+                  {/* Seletor de Dedo Ativo */}
+                  <div className="bg-white p-5 rounded-2xl border border-brand-nudeDark shadow-sm">
+                    <h3 className="text-xs uppercase tracking-wider font-bold text-stone-500 mb-3">Dedo Selecionado</h3>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {activeNails.map((n, i) => (
+                        <button
+                          key={n.id}
+                          onClick={() => setSelectedNailIndex(i)}
+                          className={`py-2 text-xs rounded-xl font-medium border text-center transition-all ${
+                            selectedNailIndex === i
+                              ? 'bg-brand-dark text-white border-brand-dark shadow'
+                              : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
+                          }`}
+                        >
+                          {n.fingerName}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Controles de Posicionamento Fino */}
+                  {selectedNailIndex !== null && activeNails[selectedNailIndex] && (
+                    <div className="bg-white p-5 rounded-2xl border border-brand-nudeDark shadow-sm space-y-4">
+                      <div className="flex justify-between items-center">
+                        <h3 className="text-xs uppercase tracking-wider font-bold text-stone-500">
+                          Ajustes: {activeNails[selectedNailIndex].fingerName}
+                        </h3>
+                        <span className="text-xs text-brand-roseGold font-medium">
+                          {activeNails[selectedNailIndex].model.name}
+                        </span>
+                      </div>
+
+                      {/* Botões direcionais de posição */}
+                      <div>
+                        <label className="text-xs text-stone-500 font-medium block mb-1">Mover Posição</label>
+                        <div className="grid grid-cols-3 gap-2 max-w-[150px] mx-auto text-xs">
+                          <div></div>
+                          <button onClick={() => updateNail('y', -4)} className="p-2 bg-stone-100 hover:bg-stone-200 rounded text-center">↑</button>
+                          <div></div>
+                          <button onClick={() => updateNail('x', -4)} className="p-2 bg-stone-100 hover:bg-stone-200 rounded text-center">←</button>
+                          <button onClick={() => updateNail('y', 4)} className="p-2 bg-stone-100 hover:bg-stone-200 rounded text-center">↓</button>
+                          <button onClick={() => updateNail('x', 4)} className="p-2 bg-stone-100 hover:bg-stone-200 rounded text-center">→</button>
+                        </div>
+                      </div>
+
+                      {/* Escala e Rotação com Sliders */}
+                      <div className="space-y-3 pt-2">
+                        <div>
+                          <div className="flex justify-between text-xs text-stone-500 mb-1">
+                            <span>Tamanho (Escala)</span>
+                            <span>{Math.round(activeNails[selectedNailIndex].scale * 100)}%</span>
+                          </div>
+                          <input 
+                            type="range" 
+                            min="0.5" 
+                            max="1.8" 
+                            step="0.05"
+                            value={activeNails[selectedNailIndex].scale}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value);
+                              setActiveNails(prev => prev.map((n, i) => i === selectedNailIndex ? { ...n, scale: val } : n));
+                            }}
+                            className="w-full accent-brand-roseGold"
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between text-xs text-stone-500 mb-1">
+                            <span>Rotação (Ângulo)</span>
+                            <span>{activeNails[selectedNailIndex].rotation}°</span>
+                          </div>
+                          <input 
+                            type="range" 
+                            min="-60" 
+                            max="60" 
+                            value={activeNails[selectedNailIndex].rotation}
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value);
+                              setActiveNails(prev => prev.map((n, i) => i === selectedNailIndex ? { ...n, rotation: val } : n));
+                            }}
+                            className="w-full accent-brand-roseGold"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Ações de Salvar e Compartilhar */}
+                  <div className="flex flex-col gap-2">
+                    <button
+                      onClick={downloadFinalImage}
+                      disabled={!handImage}
+                      className="w-full py-4 bg-brand-dark text-white rounded-2xl font-semibold text-sm hover:bg-brand-roseGold transition-colors flex items-center justify-center gap-2 shadow-lg disabled:opacity-40"
+                    >
+                      💾 Baixar Foto das Minhas Unhas
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (navigator.share) {
+                          navigator.share({
+                            title: 'Meu modelo no NAILS STUDIO',
+                            text: 'Olha que lindas essas unhas que experimentei no NAILS STUDIO!',
+                            url: window.location.href,
+                          }).catch(() => {});
+                        } else {
+                          navigator.clipboard.writeText(window.location.href);
+                          notify('Link de compartilhamento copiado!');
+                        }
+                      }}
+                      className="w-full py-3 bg-brand-nudeDark text-stone-700 rounded-2xl font-medium text-xs hover:bg-stone-200 transition-colors flex items-center justify-center gap-2"
+                    >
+                      📤 Compartilhar com minha Manicure
+                    </button>
+                  </div>
+
+                  {/* Nota sobre Detecção com IA */}
+                  <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200/50 text-[12px] text-amber-900 leading-relaxed">
+                    <strong>Estrutura pronta para IA:</strong> O editor visual opera com coordenadas manuais transparentes. No futuro, você pode plugar a biblioteca livre <em>MediaPipe Hands</em> do Google para reconhecer os dedos automaticamente sem pagar mensalidades de APIs.
+                  </div>
+
+                </div>
+
+              </div>
+
+            </div>
+          </section>
+
+          {/* 3. GALERIA DE MODELOS E TENDÊNCIAS */}
+          <section id="galeria" className="py-20 px-6 max-w-7xl mx-auto w-full">
+            <div className="flex flex-col md:flex-row md:items-end justify-between mb-10">
+              <div>
+                <span className="text-xs uppercase font-bold tracking-widest text-brand-roseGold">Catálogo Exclusivo</span>
+                <h2 className="text-3xl md:text-5xl font-serif font-bold text-brand-dark mt-2">Escolha o seu estilo</h2>
+              </div>
+              <p className="text-xs text-stone-500 max-w-xs mt-2 md:mt-0">
+                Clique em "Experimentar" para testar instantaneamente na mão carregada acima.
+              </p>
+            </div>
+
+            {/* Abas de Categorias */}
+            <div className="flex gap-2 overflow-x-auto pb-4 scrollbar-none mb-8">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`text-xs px-4 py-2 rounded-full whitespace-nowrap transition-all font-medium ${
+                    selectedCategory === cat
+                      ? 'bg-brand-roseGold text-white shadow-md'
+                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-brand-pinkLight/50'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {/* Cards de Modelos */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6">
+              {filteredModels.map((model) => (
+                <div 
+                  key={model.id}
+                  className="bg-white rounded-2xl p-4 border border-brand-nudeDark shadow-sm hover:shadow-xl transition-all flex flex-col justify-between group"
+                >
+                  <div className="w-full aspect-[3/4] bg-brand-nude rounded-xl flex items-center justify-center p-4 relative overflow-hidden group-hover:bg-brand-pinkLight/30 transition-colors">
+                    <img 
+                      src={model.preview} 
+                      alt={model.name} 
+                      className="w-14 h-24 drop-shadow-md group-hover:scale-110 transition-transform"
+                    />
+                    <span className="absolute top-2 right-2 text-[10px] bg-white/80 px-2 py-0.5 rounded-full text-stone-500 font-semibold">
+                      {model.shape}
+                    </span>
+                  </div>
+
+                  <div className="mt-4 text-center">
+                    <h4 className="font-serif font-bold text-sm text-brand-dark truncate">{model.name}</h4>
+                    <span className="text-[11px] text-brand-roseGold font-medium block mt-0.5">{model.category}</span>
+                    
+                    <button
+                      onClick={() => {
+                        applyModel(model, true);
+                        const el = document.getElementById('experimentador');
+                        if (el) el.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="w-full mt-3 py-2 bg-brand-dark group-hover:bg-brand-roseGold text-white text-xs font-semibold rounded-lg transition-colors shadow-sm"
+                    >
+                      Experimentar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 4. SEÇÃO SOBRE / EXPERIÊNCIA PREMIUM */}
+          <section id="sobre" className="bg-brand-nudeDark/50 py-16 px-6 border-t border-brand-nudeDark">
+            <div className="max-w-5xl mx-auto grid md:grid-cols-3 gap-8 text-center">
+              <div className="p-6 bg-white rounded-2xl shadow-sm">
+                <div className="text-3xl mb-3">💎</div>
+                <h3 className="font-serif font-bold text-lg mb-2">Sem Custo & Sem Cadastro</h3>
+                <p className="text-xs text-stone-500 leading-relaxed">
+                  Experimente à vontade diretamente no navegador do seu smartphone ou computador.
+                </p>
+              </div>
+              <div className="p-6 bg-white rounded-2xl shadow-sm">
+                <div className="text-3xl mb-3">🎨</div>
+                <h3 className="font-serif font-bold text-lg mb-2">Formatos Variados</h3>
+                <p className="text-xs text-stone-500 leading-relaxed">
+                  Stiletto, Amendoado, Bailarina ou Quadrada. Encontre a harmonia com o formato dos seus dedos.
+                </p>
+              </div>
+              <div className="p-6 bg-white rounded-2xl shadow-sm">
+                <div className="text-3xl mb-3">📱</div>
+                <h3 className="font-serif font-bold text-lg mb-2">Direto para a Manicure</h3>
+                <p className="text-xs text-stone-500 leading-relaxed">
+                  Salve a imagem final em alta resolução e envie pelo WhatsApp para sua nail designer.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* FOOTER */}
+          <footer className="bg-brand-dark text-white py-12 px-6">
+            <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 border-b border-stone-800 pb-8">
+              <div>
+                <span className="text-xl font-serif tracking-widest font-bold">
+                  NAILS <span className="text-brand-roseGold font-light">STUDIO</span>
+                </span>
+                <p className="text-xs text-stone-400 mt-1">A sua beleza na ponta dos seus dedos.</p>
+              </div>
+              <div className="flex gap-6 text-xs text-stone-300">
+                <a href="#inicio" className="hover:text-brand-gold transition-colors">Início</a>
+                <a href="#experimentador" className="hover:text-brand-gold transition-colors">Experimentar</a>
+                <a href="#galeria" className="hover:text-brand-gold transition-colors">Galeria</a>
+              </div>
+            </div>
+            <div className="max-w-7xl mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-stone-500">
+              <p>© 2026 NAILS STUDIO. Todos os direitos reservados.</p>
+              <p className="mt-2 sm:mt-0">Desenvolvido com tecnologia e design para estética de luxo.</p>
+            </div>
+          </footer>
+
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
